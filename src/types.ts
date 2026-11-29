@@ -92,6 +92,8 @@ export interface CommandMeta {
   alias?: string | string[];
 }
 
+export type CommandLogger = Pick<Console, "log" | "info" | "warn" | "error" | "debug">;
+
 // Command: Definition
 
 export type SubCommandsDef = Record<string, Resolvable<CommandDef<any>>>;
@@ -113,6 +115,7 @@ export type CommandContext<T extends ArgsDef = ArgsDef> = {
   cmd: CommandDef<T>;
   subCommand?: CommandDef<T>;
   data?: any;
+  logger: CommandLogger;
 };
 
 // ----- Plugin -----
