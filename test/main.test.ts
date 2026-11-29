@@ -1,5 +1,14 @@
 import { describe, it, expect, vi, afterAll } from "vitest";
-import { createMain, defineCommand, renderUsage, runMain, showUsage } from "../src/index.ts";
+import {
+  createMain,
+  defineCittyPlugin,
+  defineCommand,
+  renderUsage,
+  runCommand,
+  runMain,
+  showUsage,
+} from "../src/index.ts";
+import type { CommandLogger } from "../src/index.ts";
 import * as commandModule from "../src/command.ts";
 
 describe("runMain", () => {
@@ -661,5 +670,201 @@ describe("createMain", () => {
     const main = createMain(defineCommand({}));
 
     expect(main).toBeInstanceOf(Function);
+  });
+});
+
+describe("logger", () => {
+  it("passes custom logger to command handler", async () => {
+    const infoCalls: unknown[][] = [];
+    const logger: CommandLogger = {
+      log: vi.fn(),
+      info: (...args) => {
+        infoCalls.push(args);
+      },
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+    };
+
+    const command = defineCommand({
+      run: ({ logger }) => {
+        logger.info("hello", { count: 2 }, 3);
+      },
+    });
+
+    await runCommand(command, { rawArgs: [], logger });
+
+    expect(infoCalls).toEqual([["hello", { count: 2 }, 3]]);
+  });
+
+  it("defaults to console when logger option is omitted", async () => {
+    let receivedLogger: CommandLogger | undefined;
+
+    const command = defineCommand({
+      run: ({ logger }) => {
+        receivedLogger = logger;
+      },
+    });
+
+    await runCommand(command, { rawArgs: [] });
+
+    expect(receivedLogger).toBe(console);
+  });
+
+  it("silences output when logger is false", async () => {
+    const methods = ["log", "info", "warn", "error", "debug"] as const;
+    const spies = methods.map((method) =>
+      vi
+        .spyOn(console, method)
+        .mockImplementation(() => undefined)
+        .mockClear(),
+    );
+
+    const command = defineCommand({
+      run: ({ logger }) => {
+        logger.log("log");
+        logger.info("info");
+        logger.warn("warn");
+        logger.error("error");
+        logger.debug("debug");
+      },
+    });
+
+    try {
+      await runCommand(command, { rawArgs: [], logger: false });
+
+      for (const spy of spies) {
+        expect(spy).not.toHaveBeenCalled();
+      }
+    } finally {
+      for (const spy of spies) {
+        spy.mockRestore();
+      }
+    }
+  });
+
+  it("propagates logger through explicit subcommands and lifecycle hooks", async () => {
+    const logger: CommandLogger = {
+      log: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+    };
+    const seen: Record<string, CommandLogger> = {};
+
+    const command = defineCommand({
+      plugins: [
+        defineCittyPlugin({
+          name: "parent-plugin",
+          setup: (ctx) => {
+            seen.parentPluginSetup = ctx.logger;
+          },
+          cleanup: (ctx) => {
+            seen.parentPluginCleanup = ctx.logger;
+          },
+        }),
+      ],
+      setup: (ctx) => {
+        seen.parentSetup = ctx.logger;
+      },
+      cleanup: (ctx) => {
+        seen.parentCleanup = ctx.logger;
+      },
+      subCommands: {
+        sub: defineCommand({
+          plugins: [
+            defineCittyPlugin({
+              name: "child-plugin",
+              setup: (ctx) => {
+                seen.childPluginSetup = ctx.logger;
+              },
+              cleanup: (ctx) => {
+                seen.childPluginCleanup = ctx.logger;
+              },
+            }),
+          ],
+          setup: (ctx) => {
+            seen.childSetup = ctx.logger;
+          },
+          run: (ctx) => {
+            seen.childRun = ctx.logger;
+          },
+          cleanup: (ctx) => {
+            seen.childCleanup = ctx.logger;
+          },
+        }),
+      },
+    });
+
+    await runCommand(command, { rawArgs: ["sub"], logger });
+
+    expect(Object.keys(seen)).toHaveLength(9);
+    for (const received of Object.values(seen)) {
+      expect(received).toBe(logger);
+    }
+  });
+
+  it("propagates logger through default subcommands and lifecycle hooks", async () => {
+    const logger: CommandLogger = {
+      log: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+    };
+    const seen: Record<string, CommandLogger> = {};
+
+    const command = defineCommand({
+      default: "dev",
+      setup: (ctx) => {
+        seen.parentSetup = ctx.logger;
+      },
+      cleanup: (ctx) => {
+        seen.parentCleanup = ctx.logger;
+      },
+      subCommands: {
+        dev: defineCommand({
+          setup: (ctx) => {
+            seen.childSetup = ctx.logger;
+          },
+          run: (ctx) => {
+            seen.childRun = ctx.logger;
+          },
+          cleanup: (ctx) => {
+            seen.childCleanup = ctx.logger;
+          },
+        }),
+      },
+    });
+
+    await runCommand(command, { rawArgs: [], logger });
+
+    expect(Object.keys(seen)).toHaveLength(5);
+    for (const received of Object.values(seen)) {
+      expect(received).toBe(logger);
+    }
+  });
+
+  it("allows cleanup to log through injected logger when run throws", async () => {
+    const logger: CommandLogger = {
+      log: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+    };
+
+    const command = defineCommand({
+      run: () => {
+        throw new Error("boom");
+      },
+      cleanup: ({ logger }) => {
+        logger.error("cleaning up");
+      },
+    });
+
+    await expect(runCommand(command, { rawArgs: [], logger })).rejects.toThrow("boom");
+    expect(logger.error).toHaveBeenCalledWith("cleaning up");
   });
 });

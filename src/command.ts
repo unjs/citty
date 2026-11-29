@@ -1,9 +1,24 @@
 import { camelCase } from "scule";
-import type { CommandContext, CommandDef, ArgsDef, SubCommandsDef } from "./types.ts";
+import type {
+  CommandContext,
+  CommandDef,
+  CommandLogger,
+  ArgsDef,
+  SubCommandsDef,
+} from "./types.ts";
 import { CLIError, resolveValue, toArray } from "./_utils.ts";
 import { parseArgs } from "./args.ts";
 import { cyan } from "./_color.ts";
 import { resolvePlugins } from "./plugin.ts";
+
+const noop = () => {};
+const silentLogger: CommandLogger = {
+  log: noop,
+  info: noop,
+  warn: noop,
+  error: noop,
+  debug: noop,
+};
 
 export function defineCommand<const T extends ArgsDef = ArgsDef>(
   def: CommandDef<T>,
@@ -15,6 +30,7 @@ export interface RunCommandOptions {
   rawArgs: string[];
   data?: any;
   showUsage?: boolean;
+  logger?: CommandLogger | false;
 }
 
 export async function runCommand<T extends ArgsDef = ArgsDef>(
@@ -23,12 +39,14 @@ export async function runCommand<T extends ArgsDef = ArgsDef>(
 ): Promise<{ result: unknown }> {
   const cmdArgs = await resolveValue(cmd.args || {});
   const parsedArgs = parseArgs<T>(opts.rawArgs, cmdArgs);
+  const logger = _resolveLogger(opts.logger);
 
   const context: CommandContext<T> = {
     rawArgs: opts.rawArgs,
     args: parsedArgs,
     data: opts.data,
     cmd,
+    logger,
   };
 
   // Resolve plugins
@@ -60,6 +78,7 @@ export async function runCommand<T extends ArgsDef = ArgsDef>(
         }
         await runCommand(subCommand, {
           rawArgs: opts.rawArgs.slice(subCommandArgIndex + 1),
+          logger,
         });
       } else {
         // No explicit sub command — check for default
@@ -80,6 +99,7 @@ export async function runCommand<T extends ArgsDef = ArgsDef>(
           }
           await runCommand(subCommand, {
             rawArgs: opts.rawArgs,
+            logger,
           });
         } else if (!cmd.run) {
           throw new CLIError(`No command specified.`, "E_NO_COMMAND");
@@ -146,6 +166,13 @@ export async function resolveSubCommand<T extends ArgsDef = ArgsDef>(
 }
 
 // --- internal ---
+
+function _resolveLogger(logger?: CommandLogger | false): CommandLogger {
+  if (logger === false) {
+    return silentLogger;
+  }
+  return logger ?? console;
+}
 
 async function _findSubCommand(
   subCommands: SubCommandsDef,
