@@ -130,4 +130,17 @@ describe("args", () => {
     expect(parsed.nightly).toBe("");
     expect(typeof parsed.nightly).toBe("string");
   });
+
+  it("should keep explicit canonical option equal to default when alias precedes it (#305)", () => {
+    const def: ArgsDef = {
+      mode: { type: "string", alias: "m", default: "safe" },
+    };
+
+    expect(parseArgs(["--m", "fast", "--mode", "safe"], def).mode).toBe("safe");
+    expect(parseArgs(["-m", "fast", "--mode", "safe"], def).mode).toBe("safe");
+    expect(parseArgs(["--mode", "safe", "--m", "fast"], def).mode).toBe("fast");
+    expect(parseArgs(["--m", "fast", "--mode", "slow"], def).mode).toBe("slow");
+    expect(parseArgs(["--mode", "safe"], def).mode).toBe("safe");
+    expect(parseArgs(["--m", "fast"], def).mode).toBe("fast");
+  });
 });

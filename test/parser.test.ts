@@ -178,4 +178,28 @@ describe("parseRawArgs", () => {
     expect(result.nightly).toBe("");
     expect(typeof result.nightly).toBe("string");
   });
+
+  it("preserves an explicit canonical value matching default when an alias was also passed (#305)", () => {
+    const opts = {
+      string: ["mode"],
+      alias: { m: ["mode"] },
+      default: { mode: "safe" },
+    };
+
+    expect(parseRawArgs(["--m", "fast", "--mode", "safe"], opts)).toEqual({
+      _: [],
+      m: "fast",
+      mode: "safe",
+    });
+    expect(parseRawArgs(["--mode", "safe", "--m", "fast"], opts)).toEqual({
+      _: [],
+      m: "fast",
+      mode: "fast",
+    });
+    expect(parseRawArgs(["--m", "fast"], opts)).toEqual({
+      _: [],
+      m: "fast",
+      mode: "fast",
+    });
+  });
 });
