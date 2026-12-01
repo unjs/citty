@@ -87,6 +87,42 @@ runMain(main);
 
 Subcommands support `meta.alias` (e.g., `["i", "add"]`) and `meta.hidden: true` to hide from help output.
 
+### Default Subcommand
+
+Set `default` to a subcommand name to select it when no explicit subcommand is supplied. Explicit subcommands take precedence. The default command receives the remaining arguments, and its parent must not also define a `run` handler.
+
+```js
+import { defineCommand, runMain } from "citty";
+
+const main = defineCommand({
+  meta: { name: "my-cli" },
+  default: "dev",
+  subCommands: {
+    dev: defineCommand({
+      run() {
+        console.log("dev");
+      },
+    }),
+    build: defineCommand({
+      run() {
+        console.log("build");
+      },
+    }),
+  },
+});
+
+runMain(main);
+```
+
+```sh
+node index.mjs
+# dev
+node index.mjs build
+# build
+```
+
+When passing arguments to the default subcommand without naming it explicitly, use the `--option=value` form for its string options (for example, `node index.mjs --port=3000` if `dev` defines `port`). A separate value may be interpreted as a subcommand name. For positional arguments, use `--` before the positional value (for example, `node index.mjs -- target`). Alternatively, name the subcommand directly.
+
 ### Lazy Commands
 
 For large CLIs, lazy load sub commands so only the executed command is imported:
