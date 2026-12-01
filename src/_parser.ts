@@ -127,7 +127,11 @@ export function parseRawArgs<T = Record<string, any>>(
     processedArgs.push(arg);
   }
 
-  let parsed: { values: Record<string, any>; positionals: string[] };
+  let parsed: {
+    values: Record<string, any>;
+    positionals: string[];
+    tokens?: Array<{ kind: string; name?: string }>;
+  };
 
   try {
     parsed = parseArgs({
@@ -135,10 +139,22 @@ export function parseRawArgs<T = Record<string, any>>(
       options: Object.keys(options).length > 0 ? options : undefined,
       allowPositionals: true,
       strict: false,
+      tokens: true,
     });
   } catch {
     // Fallback for parsing errors
     parsed = { values: {}, positionals: processedArgs };
+  }
+
+  const lastOptionIndex = new Map<string, number>();
+  let optionOrder = 0;
+  for (const name of Object.keys(negatedFlags)) {
+    lastOptionIndex.set(name, optionOrder++);
+  }
+  for (const token of parsed.tokens || []) {
+    if (token.kind === "option" && token.name) {
+      lastOptionIndex.set(token.name, optionOrder++);
+    }
   }
 
   // Build result
@@ -187,7 +203,13 @@ export function parseRawArgs<T = Record<string, any>>(
     if ((out as any)[main] !== undefined && (out as any)[alias] === undefined) {
       (out as any)[alias] = (out as any)[main];
     }
-    if ((out as any)[alias] !== (out as any)[main] && defaults[main] === (out as any)[main]) {
+    const mainPos = lastOptionIndex.get(main);
+    const aliasPos = lastOptionIndex.get(alias);
+    if (
+      (out as any)[alias] !== (out as any)[main] &&
+      defaults[main] === (out as any)[main] &&
+      (mainPos === undefined || (aliasPos !== undefined && aliasPos > mainPos))
+    ) {
       (out as any)[main] = (out as any)[alias];
     }
   }
