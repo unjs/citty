@@ -121,6 +121,8 @@ node index.mjs build
 # build
 ```
 
+When passing arguments to the default subcommand without naming it explicitly, use the `--option=value` form for its string options (for example, `node index.mjs --port=3000` if `dev` defines `port`). A separate value may be interpreted as a subcommand name. For positional arguments, use `--` before the positional value (for example, `node index.mjs -- target`). Alternatively, name the subcommand directly.
+
 ### Lazy Commands
 
 For large CLIs, lazy load sub commands so only the executed command is imported:
