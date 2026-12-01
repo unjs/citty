@@ -138,6 +138,8 @@ describe("args", () => {
 
     expect(parseArgs(["--m", "fast", "--mode", "safe"], def).mode).toBe("safe");
     expect(parseArgs(["-m", "fast", "--mode", "safe"], def).mode).toBe("safe");
+    expect(parseArgs(["--m", "fast", "--mode", "safe", "-m", "safe"], def).mode).toBe("safe");
+    expect(parseArgs(["--m", "fast", "-m", "safe"], def).mode).toBe("safe");
     expect(parseArgs(["--mode", "safe", "--m", "fast"], def).mode).toBe("fast");
     expect(parseArgs(["--m", "fast", "--mode", "slow"], def).mode).toBe("slow");
     expect(parseArgs(["--mode", "safe"], def).mode).toBe("safe");

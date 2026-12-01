@@ -130,7 +130,7 @@ export function parseRawArgs<T = Record<string, any>>(
   let parsed: {
     values: Record<string, any>;
     positionals: string[];
-    tokens?: Array<{ kind: string; name?: string; rawName?: string }>;
+    tokens?: Array<{ kind: string; name?: string }>;
   };
 
   try {
@@ -153,9 +153,7 @@ export function parseRawArgs<T = Record<string, any>>(
   }
   for (const token of parsed.tokens || []) {
     if (token.kind === "option" && token.name) {
-      const short = options[token.name]?.short;
-      const key = short && token.rawName === `-${short}` ? short : token.name;
-      lastOptionIndex.set(key, optionOrder++);
+      lastOptionIndex.set(token.name, optionOrder++);
     }
   }
 
