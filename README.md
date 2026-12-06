@@ -42,10 +42,10 @@ const main = defineCommand({
     },
   },
   setup({ args }) {
-    console.log(`now setup ${args.command}`);
+    console.log(`Preparing a greeting for ${args.name}`);
   },
   cleanup({ args }) {
-    console.log(`now cleanup ${args.command}`);
+    console.log(`Finished greeting ${args.name}`);
   },
   run({ args }) {
     console.log(`${args.friendly ? "Hi" : "Greetings"} ${args.name}!`);
@@ -57,7 +57,9 @@ runMain(main);
 
 ```sh
 node index.mjs john
+# Preparing a greeting for john
 # Greetings john!
+# Finished greeting john
 ```
 
 ### Sub Commands
@@ -104,7 +106,7 @@ const main = defineCommand({
 
 ### Hooks
 
-Commands support `setup` and `cleanup` functions called before and after `run()`. Only the executed command's hooks run. `cleanup` always runs, even if `run()` throws.
+Commands support `setup` and `cleanup` functions called before and after `run()`. When a command dispatches to a subcommand, the parent's `setup` runs before the subcommand's hooks, and the parent's `cleanup` runs after them. `cleanup` runs even if `run()` throws.
 
 ```js
 const main = defineCommand({
