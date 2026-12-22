@@ -143,6 +143,43 @@ describe("sub command", () => {
   });
 });
 
+describe("sub command with parent run", () => {
+  it("does not run the parent command when a sub command runs", async () => {
+    const parentRun = vi.fn();
+    const subRun = vi.fn(() => "sub result");
+
+    const command = defineCommand({
+      run: parentRun,
+      subCommands: {
+        test: { run: subRun },
+      },
+    });
+
+    const { result } = await commandModule.runCommand(command, { rawArgs: ["test"] });
+
+    expect(subRun).toHaveBeenCalledOnce();
+    expect(parentRun).not.toHaveBeenCalled();
+    expect(result).toBe("sub result");
+  });
+
+  it("runs the parent command when no sub command is given", async () => {
+    const parentRun = vi.fn();
+    const subRun = vi.fn();
+
+    const command = defineCommand({
+      run: parentRun,
+      subCommands: {
+        test: { run: subRun },
+      },
+    });
+
+    await commandModule.runCommand(command, { rawArgs: [] });
+
+    expect(parentRun).toHaveBeenCalledOnce();
+    expect(subRun).not.toHaveBeenCalled();
+  });
+});
+
 describe("sub command aliases", () => {
   it("resolves subcommand by single alias", async () => {
     const runMock = vi.fn();
