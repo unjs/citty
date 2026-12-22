@@ -48,6 +48,7 @@ export async function runCommand<T extends ArgsDef = ArgsDef>(
     }
 
     // Handle sub command
+    let ranSubCommand = false;
     const subCommands = await resolveValue(cmd.subCommands);
     if (subCommands && Object.keys(subCommands).length > 0) {
       const subCommandArgIndex = findSubCommandIndex(opts.rawArgs, cmdArgs);
@@ -58,9 +59,10 @@ export async function runCommand<T extends ArgsDef = ArgsDef>(
         if (!subCommand) {
           throw new CLIError(`Unknown command ${cyan(explicitName)}`, "E_UNKNOWN_COMMAND");
         }
-        await runCommand(subCommand, {
+        ({ result } = await runCommand(subCommand, {
           rawArgs: opts.rawArgs.slice(subCommandArgIndex + 1),
-        });
+        }));
+        ranSubCommand = true;
       } else {
         // No explicit sub command — check for default
         const defaultSubCommand = await resolveValue(cmd.default);
@@ -78,9 +80,10 @@ export async function runCommand<T extends ArgsDef = ArgsDef>(
               "E_UNKNOWN_COMMAND",
             );
           }
-          await runCommand(subCommand, {
+          ({ result } = await runCommand(subCommand, {
             rawArgs: opts.rawArgs,
-          });
+          }));
+          ranSubCommand = true;
         } else if (!cmd.run) {
           throw new CLIError(`No command specified.`, "E_NO_COMMAND");
         }
@@ -88,7 +91,7 @@ export async function runCommand<T extends ArgsDef = ArgsDef>(
     }
 
     // Handle main command
-    if (typeof cmd.run === "function") {
+    if (!ranSubCommand && typeof cmd.run === "function") {
       result = await cmd.run(context);
     }
   } catch (error) {
