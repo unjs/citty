@@ -179,6 +179,24 @@ export function parseRawArgs<T = Record<string, any>>(
     }
   }
 
+  // Track options that were explicitly supplied on the command line so a
+  // defaulted alias value cannot overwrite an explicit canonical value.
+  const explicit = new Set<string>();
+  for (const [name] of Object.entries(negatedFlags)) {
+    explicit.add(name);
+  }
+  for (let i = 0; i < processedArgs.length; i++) {
+    const arg = processedArgs[i]!;
+    if (arg === "--") {
+      break;
+    }
+    if (arg.startsWith("--")) {
+      explicit.add(arg.slice(2).split("=")[0]!);
+    } else if (arg.startsWith("-") && arg.length > 1) {
+      explicit.add(arg.slice(1).split("=")[0]!);
+    }
+  }
+
   // Propagate values between aliases
   for (const [alias, main] of aliasToMain.entries()) {
     if ((out as any)[alias] !== undefined && (out as any)[main] === undefined) {
@@ -187,7 +205,11 @@ export function parseRawArgs<T = Record<string, any>>(
     if ((out as any)[main] !== undefined && (out as any)[alias] === undefined) {
       (out as any)[alias] = (out as any)[main];
     }
-    if ((out as any)[alias] !== (out as any)[main] && defaults[main] === (out as any)[main]) {
+    if (
+      (out as any)[alias] !== (out as any)[main] &&
+      !explicit.has(main) &&
+      defaults[main] === (out as any)[main]
+    ) {
       (out as any)[main] = (out as any)[alias];
     }
   }

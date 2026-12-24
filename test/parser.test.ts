@@ -179,3 +179,15 @@ describe("parseRawArgs", () => {
     expect(typeof result.nightly).toBe("string");
   });
 });
+
+
+it("does not overwrite an explicit canonical option equal to its default with an earlier alias", () => {
+  const args = {
+    mode: { type: "string", alias: "m", default: "safe" },
+  } as const;
+  expect(parseRawArgs(["--m", "fast", "--mode", "safe"], {
+    string: ["mode"],
+    alias: { m: ["mode"] },
+    default: { mode: "safe" },
+  })).toMatchObject({ mode: "safe" });
+});
