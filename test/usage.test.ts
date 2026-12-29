@@ -1,6 +1,7 @@
 import { expect, it, describe } from "vitest";
 import { renderUsage } from "../src/usage.ts";
 import { defineCommand } from "../src/index.ts";
+import type { ArgsDef } from "../src/types.ts";
 
 describe("usage", () => {
   it("renders arguments", async () => {
@@ -303,5 +304,191 @@ describe("usage", () => {
 
       Use parent-command child-command <command> --help for more information about a command."
     `);
+  });
+
+  describe("showBuiltinFlags", () => {
+    it("omits built-in flags by default", async () => {
+      const command = defineCommand({
+        meta: {
+          name: "my-cli",
+          description: "A CLI",
+          version: "1.0.0",
+        },
+      });
+
+      const usage = await renderUsage(command);
+
+      expect(usage).not.toContain("--help");
+      expect(usage).not.toContain("--version");
+    });
+
+    it("renders help and version flags for a versioned root command", async () => {
+      const command = defineCommand({
+        meta: {
+          name: "my-cli",
+          description: "A CLI",
+          version: "1.0.0",
+        },
+      });
+
+      const usage = await renderUsage(command, undefined, { showBuiltinFlags: true });
+
+      expect(usage).toContain("USAGE my-cli [OPTIONS]");
+      expect(usage).toContain("OPTIONS");
+      expect(usage).toContain("-h, --help");
+      expect(usage).toContain("Show help");
+      expect(usage).toContain("-v, --version");
+      expect(usage).toContain("Show version");
+    });
+
+    it("omits version flag when root command has no version", async () => {
+      const command = defineCommand({
+        meta: {
+          name: "my-cli",
+          description: "A CLI",
+        },
+      });
+
+      const usage = await renderUsage(command, undefined, { showBuiltinFlags: true });
+
+      expect(usage).toContain("-h, --help");
+      expect(usage).not.toContain("--version");
+    });
+
+    it("omits version flag on subcommands even when parent has a version", async () => {
+      const subCommand = defineCommand({
+        meta: {
+          name: "build",
+          description: "Build project",
+        },
+      });
+      const rootCommand = defineCommand({
+        meta: {
+          name: "my-cli",
+          version: "1.0.0",
+        },
+        subCommands: {
+          build: subCommand,
+        },
+      });
+
+      const usage = await renderUsage(subCommand, rootCommand as any, { showBuiltinFlags: true });
+
+      expect(usage).toContain("-h, --help");
+      expect(usage).not.toContain("--version");
+    });
+
+    it("respects root command flag conflicts", async () => {
+      const verboseCommand = defineCommand({
+        meta: {
+          name: "my-cli",
+          description: "A CLI",
+          version: "1.0.0",
+        },
+        args: {
+          verbose: {
+            type: "boolean",
+            alias: "v",
+            description: "Verbose output",
+          },
+        },
+      });
+
+      const verboseUsage = await renderUsage(verboseCommand, undefined, {
+        showBuiltinFlags: true,
+      });
+
+      expect(verboseUsage).toContain("-h, --help");
+      expect(verboseUsage).toContain("--version");
+      expect(verboseUsage).not.toContain("-v, --version");
+
+      const customFlagsCommand = defineCommand({
+        meta: {
+          name: "my-cli",
+          description: "A CLI",
+          version: "1.0.0",
+        },
+        args: {
+          help: {
+            type: "boolean",
+            alias: "h",
+            description: "Custom help",
+          },
+          version: {
+            type: "boolean",
+            alias: "v",
+            description: "Custom version",
+          },
+        },
+      });
+
+      const customUsage = await renderUsage(customFlagsCommand, undefined, {
+        showBuiltinFlags: true,
+      });
+
+      expect(customUsage).not.toContain("Show help");
+      expect(customUsage).not.toContain("Show version");
+    });
+
+    it("respects subcommand flag conflicts", async () => {
+      const subCommand = defineCommand({
+        meta: {
+          name: "serve",
+          description: "Start server",
+        },
+        args: {
+          host: {
+            type: "string",
+            alias: "h",
+            description: "Host to bind",
+          },
+        },
+      });
+      const rootCommand = defineCommand({
+        meta: {
+          name: "my-cli",
+          version: "1.0.0",
+        },
+        subCommands: {
+          serve: subCommand,
+        },
+      });
+
+      const usage = await renderUsage(subCommand, rootCommand as any, { showBuiltinFlags: true });
+
+      expect(usage).not.toContain("-h, --help");
+      expect(usage).toContain("--help");
+      expect(usage).toContain("Show help");
+      expect(usage).not.toContain("--version");
+    });
+
+    it("resolves function-form cmd.args only once for conflict detection", async () => {
+      let calls = 0;
+      const command = defineCommand({
+        meta: {
+          name: "my-cli",
+          description: "A CLI",
+        },
+        args: (): ArgsDef => {
+          calls += 1;
+          if (calls === 1) {
+            return {
+              help: {
+                type: "boolean",
+                description: "Custom help",
+              },
+            };
+          }
+          return {};
+        },
+      });
+
+      const usage = await renderUsage(command, undefined, { showBuiltinFlags: true });
+
+      expect(calls).toBe(1);
+      expect(usage.match(/--help/g)?.length).toBe(1);
+      expect(usage).toContain("Custom help");
+      expect(usage).not.toContain("Show help");
+    });
   });
 });

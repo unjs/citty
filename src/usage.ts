@@ -1,15 +1,20 @@
 import * as colors from "./_color.ts";
 import { snakeCase } from "scule";
-import { formatLineColumns, resolveValue, toArray } from "./_utils.ts";
+import { formatLineColumns, resolveBuiltinFlags, resolveValue, toArray } from "./_utils.ts";
 import type { Arg, ArgsDef, CommandDef } from "./types.ts";
 import { resolveArgs } from "./args.ts";
+
+export interface RenderUsageOptions {
+  showBuiltinFlags?: boolean;
+}
 
 export async function showUsage<T extends ArgsDef = ArgsDef>(
   cmd: CommandDef<T>,
   parent?: CommandDef<T>,
+  options?: RenderUsageOptions,
 ) {
   try {
-    console.log((await renderUsage(cmd, parent)) + "\n");
+    console.log((await renderUsage(cmd, parent, options)) + "\n");
   } catch (error) {
     console.error(error);
   }
@@ -21,9 +26,11 @@ const negativePrefixRe = /^no[-A-Z]/;
 export async function renderUsage<T extends ArgsDef = ArgsDef>(
   cmd: CommandDef<T>,
   parent?: CommandDef<T>,
+  options?: RenderUsageOptions,
 ) {
   const cmdMeta = await resolveValue(cmd.meta || {});
-  const cmdArgs = resolveArgs(await resolveValue(cmd.args || {}));
+  const rawCmdArgs = await resolveValue(cmd.args || {});
+  const cmdArgs = resolveArgs(rawCmdArgs);
   const parentMeta = await resolveValue(parent?.meta || {});
 
   const commandName =
@@ -72,6 +79,16 @@ export async function renderUsage<T extends ArgsDef = ArgsDef>(
       if (isRequired) {
         usageLine.push(`--${arg.name}` + renderValueHint(arg));
       }
+    }
+  }
+
+  if (options?.showBuiltinFlags) {
+    const builtinFlags = await resolveBuiltinFlags(cmd, parent, rawCmdArgs);
+    if (builtinFlags.help.length > 0) {
+      argLines.push([colors.cyan([...builtinFlags.help].reverse().join(", ")), "Show help"]);
+    }
+    if (!parent && cmdMeta.version && builtinFlags.version.length > 0) {
+      argLines.push([colors.cyan([...builtinFlags.version].reverse().join(", ")), "Show version"]);
     }
   }
 
