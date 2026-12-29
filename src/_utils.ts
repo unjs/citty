@@ -1,4 +1,4 @@
-import type { Resolvable } from "./types.ts";
+import type { ArgsDef, CommandDef, Resolvable } from "./types.ts";
 
 export function toArray(val: any) {
   if (Array.isArray(val)) {
@@ -32,4 +32,49 @@ export class CLIError extends Error {
     this.name = "CLIError";
     this.code = code;
   }
+}
+
+export async function resolveBuiltinFlags<T extends ArgsDef>(
+  cmd: CommandDef<T>,
+  parent?: CommandDef<T>,
+): Promise<{ help: string[]; version: string[] }> {
+  const userNames = new Set<string>();
+  const userAliases = new Set<string>();
+
+  const collectArgs = async (target: CommandDef<T>) => {
+    const argsDef = await resolveValue(target.args || ({} as ArgsDef));
+    for (const [name, def] of Object.entries(argsDef)) {
+      userNames.add(name);
+      for (const alias of toArray((def as any).alias)) {
+        userAliases.add(alias);
+      }
+    }
+  };
+
+  if (parent) {
+    await collectArgs(parent);
+  }
+  await collectArgs(cmd);
+
+  return {
+    help: getBuiltinFlags("help", "h", userNames, userAliases),
+    version: getBuiltinFlags("version", "v", userNames, userAliases),
+  };
+}
+
+function getBuiltinFlags(
+  long: string,
+  short: string,
+  userNames: Set<string>,
+  userAliases: Set<string>,
+): string[] {
+  const hasLong = userNames.has(long) || userAliases.has(long);
+  if (hasLong) {
+    return [];
+  }
+  const hasShort = userNames.has(short) || userAliases.has(short);
+  if (hasShort) {
+    return [`--${long}`];
+  }
+  return [`--${long}`, `-${short}`];
 }

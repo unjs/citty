@@ -82,6 +82,48 @@ describe("runMain", () => {
     expect(consoleMock).toHaveBeenCalledWith("Custom usage");
   });
 
+  it("forwards showBuiltinFlags to showUsage when provided", async () => {
+    const command = defineCommand({
+      meta: {
+        name: "test",
+        description: "Test command",
+        version: "1.0.0",
+      },
+    });
+
+    const spyUsage = vi.fn();
+    const customUsage: typeof showUsage = async (...args) => {
+      spyUsage(...args);
+    };
+
+    await runMain(command, {
+      rawArgs: ["--help"],
+      showBuiltinFlags: true,
+      showUsage: customUsage,
+    });
+
+    expect(spyUsage).toHaveBeenCalledWith(command, undefined, { showBuiltinFlags: true });
+  });
+
+  it("omits the third argument to showUsage when showBuiltinFlags is not set", async () => {
+    const command = defineCommand({
+      meta: {
+        name: "test",
+        description: "Test command",
+        version: "1.0.0",
+      },
+    });
+
+    const spyUsage = vi.fn();
+    const customUsage: typeof showUsage = async (...args) => {
+      spyUsage(...args);
+    };
+
+    await runMain(command, { rawArgs: ["--help"], showUsage: customUsage });
+
+    expect(spyUsage).toHaveBeenCalledWith(command, undefined);
+  });
+
   it("runs the command", async () => {
     const mockRunCommand = vi.spyOn(commandModule, "runCommand");
 
