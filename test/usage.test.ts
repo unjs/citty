@@ -1,6 +1,7 @@
 import { expect, it, describe } from "vitest";
 import { renderUsage } from "../src/usage.ts";
 import { defineCommand } from "../src/index.ts";
+import type { ArgsDef } from "../src/types.ts";
 
 describe("usage", () => {
   it("renders arguments", async () => {
@@ -459,6 +460,35 @@ describe("usage", () => {
       expect(usage).toContain("--help");
       expect(usage).toContain("Show help");
       expect(usage).not.toContain("--version");
+    });
+
+    it("resolves function-form cmd.args only once for conflict detection", async () => {
+      let calls = 0;
+      const command = defineCommand({
+        meta: {
+          name: "my-cli",
+          description: "A CLI",
+        },
+        args: (): ArgsDef => {
+          calls += 1;
+          if (calls === 1) {
+            return {
+              help: {
+                type: "boolean",
+                description: "Custom help",
+              },
+            };
+          }
+          return {};
+        },
+      });
+
+      const usage = await renderUsage(command, undefined, { showBuiltinFlags: true });
+
+      expect(calls).toBe(1);
+      expect(usage.match(/--help/g)?.length).toBe(1);
+      expect(usage).toContain("Custom help");
+      expect(usage).not.toContain("Show help");
     });
   });
 });

@@ -37,12 +37,12 @@ export class CLIError extends Error {
 export async function resolveBuiltinFlags<T extends ArgsDef>(
   cmd: CommandDef<T>,
   parent?: CommandDef<T>,
+  resolvedCmdArgs?: ArgsDef,
 ): Promise<{ help: string[]; version: string[] }> {
   const userNames = new Set<string>();
   const userAliases = new Set<string>();
 
-  const collectArgs = async (target: CommandDef<T>) => {
-    const argsDef = await resolveValue(target.args || ({} as ArgsDef));
+  const collectArgsDef = (argsDef: ArgsDef) => {
     for (const [name, def] of Object.entries(argsDef)) {
       userNames.add(name);
       for (const alias of toArray((def as any).alias)) {
@@ -52,9 +52,9 @@ export async function resolveBuiltinFlags<T extends ArgsDef>(
   };
 
   if (parent) {
-    await collectArgs(parent);
+    collectArgsDef(await resolveValue(parent.args || ({} as ArgsDef)));
   }
-  await collectArgs(cmd);
+  collectArgsDef(resolvedCmdArgs ?? (await resolveValue(cmd.args || ({} as ArgsDef))));
 
   return {
     help: getBuiltinFlags("help", "h", userNames, userAliases),

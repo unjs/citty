@@ -29,7 +29,8 @@ export async function renderUsage<T extends ArgsDef = ArgsDef>(
   options?: RenderUsageOptions,
 ) {
   const cmdMeta = await resolveValue(cmd.meta || {});
-  const cmdArgs = resolveArgs(await resolveValue(cmd.args || {}));
+  const rawCmdArgs = await resolveValue(cmd.args || {});
+  const cmdArgs = resolveArgs(rawCmdArgs);
   const parentMeta = await resolveValue(parent?.meta || {});
 
   const commandName =
@@ -82,7 +83,7 @@ export async function renderUsage<T extends ArgsDef = ArgsDef>(
   }
 
   if (options?.showBuiltinFlags) {
-    const builtinFlags = await resolveBuiltinFlags(cmd, parent);
+    const builtinFlags = await resolveBuiltinFlags(cmd, parent, rawCmdArgs);
     if (builtinFlags.help.length > 0) {
       argLines.push([colors.cyan([...builtinFlags.help].reverse().join(", ")), "Show help"]);
     }
